@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Riaya – رعاية</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2b7bb9">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font-family:'Cairo',system-ui,sans-serif;background:#f1f7fb;color:#1e3a4c;margin:0}
+.fade{animation:f .35s ease}
+@keyframes f{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:#fff;border-radius:1rem;box-shadow:0 1px 3px rgba(30,90,130,.08);border:1px solid #e3eef5}
+.btn{border-radius:.75rem;padding:.6rem 1rem;font-weight:600;transition:.2s}
+.btn:active{transform:scale(.97)}
+.pri{background:#2b7bb9;color:#fff}.pri:hover{background:#226699}
+.grn{background:#5aa87a;color:#fff}.grn:hover{background:#4a9368}
+input,select,textarea{border:1px solid #cfe0ea;border-radius:.6rem;padding:.5rem .7rem;width:100%;background:#fff;color:#1e3a4c}
+</style>
+</head>
+<body>
+<div id="app" class="max-w-3xl mx-auto pb-24 min-h-screen"></div>
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-24 bg-slate-800 text-white px-4 py-2 rounded-xl text-sm opacity-0 pointer-events-none transition z-50"></div>
+<script>
+const S={lang:'ar',role:'client',tab:'home',step:1,f:{svc:0,date:'2026-12-07',time:'10:00',place:'Centre-ville',gender:'any',plan:'visit'}};
+const SV=[{ar:'مرافقة طبية',en:'Medical Appointment Escort',i:'stethoscope',d:['مرافقة إلى الطبيب والعودة','Escort to the doctor and back']},
+{ar:'قضاء الاحتياجات اليومية',en:'Daily Errands & Shopping',i:'shopping-basket',d:['تسوق، صيدلية، إدارة','Shopping, pharmacy, admin']},
+{ar:'رفقة ومراقبة صحية',en:'Companionship & Medication Reminder',i:'heart-pulse',d:['رفقة وتذكير بالأدوية','Company and medication reminders']}];
+const CG=[{id:1,n:'Amina K.',g:'f'},{id:2,n:'Yacine M.',g:'m'},{id:3,n:'Nadia R.',g:'f'}];
+const PL=['Centre-ville','Cité 1er Novembre','Aïn Beïda','Aïn M’lila','Aïn Fakroun','Sigus'];
+let B=[{id:1,mine:1,client:'Samir B.',svc:0,date:'2026-12-05',time:'10:00',place:'Centre-ville',gender:'f',plan:'visit',st:'assigned',cg:1},
+{id:2,mine:0,client:'Lamia T.',svc:2,date:'2026-12-05',time:'14:00',place:'Aïn Beïda',gender:'any',plan:'month',st:'assigned',cg:1},
+{id:3,mine:0,client:'Karim H.',svc:1,date:'2026-12-06',time:'09:00',place:'Aïn M’lila',gender:'m',plan:'visit',st:'pending',cg:null},
+{id:4,mine:0,client:'Sara D.',svc:0,date:'2026-12-07',time:'11:00',place:'Sigus',gender:'f',plan:'month',st:'pending',cg:null},
+{id:5,mine:1,client:'Samir B.',svc:2,date:'2026-12-02',time:'16:00',place:'Centre-ville',gender:'f',plan:'visit',st:'done',cg:3}];
+let R=[{id:5,svc:2,date:'2026-12-02',cg:'Nadia R.',cond:0,meds:1,notes:'ضغط الدم 13/8. الطبيب ينصح بتقليل الملح والمشي 20 دقيقة يوميا. / BP 13/8. Doctor advises less salt and a 20 min daily walk.'}];
+let F=[{id:1,n:'Samir B.',ph:'0555123456',sub:1,since:'2026-10-01'},{id:2,n:'Lamia T.',ph:'0661223344',sub:1,since:'2026-11-12'},{id:3,n:'Karim H.',ph:'0770556677',sub:0},{id:4,n:'Sara D.',ph:'0550987654',sub:0}];
+try{const d=JSON.parse(localStorage.getItem('riaya')||'null');if(d){B=d.B;R=d.R;F=d.F}}catch(e){}
+const save=()=>{try{localStorage.setItem('riaya',JSON.stringify({B,R,F}))}catch(e){}};
+function resetDemo(){try{localStorage.removeItem('riaya')}catch(e){}location.reload()}
+S.cg=1;
+const t=(a,e)=>S.lang==='ar'?a:e, sv=i=>t(SV[i].ar,SV[i].en);
+const COND=[['جيدة','Good'],['مستقرة','Stable'],['تحتاج متابعة','Needs follow-up']];
+const ST={pending:['قيد الانتظار','Pending','bg-amber-100 text-amber-700'],assigned:['مؤكد','Confirmed','bg-sky-100 text-sky-700'],active:['جارية','In progress','bg-emerald-100 text-emerald-700'],done:['مكتملة','Completed','bg-slate-100 text-slate-600']};
+const badge=s=>`<span class="text-xs px-2 py-1 rounded-full font-semibold ${ST[s][2]}">${t(ST[s][0],ST[s][1])}</span>`;
+const ic=(n,c='w-5 h-5')=>`<i data-lucide="${n}" class="${c}"></i>`;
+const price=p=>p==='month'?25000:2000;
+const fmt=n=>n.toLocaleString('en-US')+' DZD';
+function toast(m){const e=document.getElementById('toast');e.textContent=m;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,2200)}
+function go(r,tab){S.role=r;S.tab=tab;S.step=1;render()}
+function tab(x){S.tab=x;render()}
+function lang(){S.lang=S.lang==='ar'?'en':'ar';render()}
+function setF(k,v){S.f[k]=v;render()}
+function nxt(d){S.step+=d;render()}
+
+function header(){
+ const roles=[['client','users',t('العائلة','Family')],['caregiver','hand-heart',t('المرافق','Caregiver')],['admin','layout-dashboard',t('الإدارة','Admin')]];
+ return `<header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-sky-100 px-4 pt-3 pb-2" style="padding-top:calc(.75rem + env(safe-area-inset-top,0px))">
+ <div class="flex items-center justify-between mb-2"><div class="flex items-center gap-2"><div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-400 grid place-items-center text-white">${ic('heart-handshake')}</div>
+ <div class="leading-tight"><b class="text-sky-800">${t('رعاية','Riaya')}</b><div class="text-[11px] text-slate-500">${t('خدمات رعاية المسنين','Senior Care Services')}</div></div></div>
+ <button onclick="lang()" class="btn bg-sky-50 text-sky-700 text-sm flex items-center gap-1">${ic('languages','w-4 h-4')}${t('English','عربي')}</button></div>
+ <div class="grid grid-cols-3 gap-1 bg-sky-50 p-1 rounded-xl">${roles.map(r=>`<button onclick="go('${r[0]}','${r[0]==='client'?'home':r[0]==='caregiver'?'tasks':'overview'}')" class="btn text-sm flex items-center justify-center gap-1 ${S.role===r[0]?'bg-white shadow text-sky-700':'text-slate-500'}">${ic(r[1],'w-4 h-4')}${r[2]}</button>`).join('')}</div></header>`}
+
+function nav(){
+ const m={client:[['home','home',t('الرئيسية','Home')],['book','calendar-plus',t('احجز','Book')],['reports','file-heart',t('التقارير','Reports')]],
+ caregiver:[['tasks','list-checks',t('مهامي','My tasks')]],admin:[['overview','bar-chart-3',t('نظرة عامة','Overview')],['assign','user-plus',t('التعيين','Assign')],['subs','users-round',t('المشتركون','Subscribers')]]}[S.role];
+ return `<nav class="fixed bottom-0 inset-x-0 bg-white border-t border-sky-100 flex justify-around py-2 z-40" style="padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px))">${m.map(x=>`<button onclick="tab('${x[0]}')" class="flex flex-col items-center text-xs px-4 ${S.tab===x[0]?'text-sky-600 font-bold':'text-slate-400'}">${ic(x[1],'w-6 h-6')}${x[2]}</button>`).join('')}</nav>`}
+
+function bcard(b,extra=''){return `<div class="card p-4 fade"><div class="flex justify-between items-start gap-2"><div class="flex gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0">${ic(SV[b.svc].i)}</div>
+ <div><b>${sv(b.svc)}</b><div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-3"><span>${b.date} · ${b.time}</span><span>${b.place}</span></div></div></div>${badge(b.st)}</div>${extra}</div>`}
+
+function clientHome(){
+ const mine=B.filter(b=>b.mine&&b.st!=='done'), act=mine.find(b=>b.st==='active'), cg=b=>CG.find(c=>c.id===b.cg);
+ return `<div class="p-4 space-y-4 fade"><div><h1 class="text-xl font-bold">${t('مرحبا سمير 👋','Welcome, Samir 👋')}</h1><p class="text-sm text-slate-500">${t('والدك في أيدٍ أمينة.','Your parent is in safe hands.')}</p></div>
+ <div class="rounded-2xl p-5 text-white bg-gradient-to-br from-sky-500 to-emerald-400">${act?`<div class="flex items-center gap-2 font-bold">${ic('radio')}${t('الزيارة جارية الآن','Visit in progress')}</div><p class="text-sm mt-1 opacity-90">${cg(act).n} ${t('مع والدك الآن','is with your parent now')}</p>`:mine.length?`<div class="flex items-center gap-2 font-bold">${ic('calendar-check')}${t('الزيارة القادمة','Next visit')}</div><p class="text-sm mt-1 opacity-90">${sv(mine[0].svc)} · ${mine[0].date} ${mine[0].time}</p>`:`<b>${t('لا توجد زيارات قادمة','No upcoming visits')}</b>`}</div>
+ <button onclick="tab('book')" class="btn pri w-full flex items-center justify-center gap-2">${ic('plus')}${t('حجز خدمة جديدة','Book a new service')}</button>
+ <h2 class="font-bold">${t('حجوزاتي','My bookings')}</h2>${mine.map(b=>bcard(b,b.cg?`<div class="mt-3 text-sm text-slate-600 flex items-center gap-2">${ic('user-check','w-4 h-4 text-emerald-600')}${t('المرافق: ','Caregiver: ')}${cg(b).n} <span class="text-emerald-600 text-xs">✓ ${t('موثق','Vetted')}</span></div>`:'')).join('')||''}</div>`}
+
+function book(){
+ const f=S.f,steps=[t('الخدمة','Service'),t('التفاصيل','Details'),t('الباقة','Plan')];
+ let body='';
+ if(S.step===1)body=SV.map((s,i)=>`<button onclick="setF('svc',${i})" class="card p-4 w-full flex items-center gap-3 text-start ${f.svc===i?'ring-2 ring-sky-500 bg-sky-50':''}"><div class="w-12 h-12 rounded-xl bg-sky-100 text-sky-600 grid place-items-center">${ic(s.i,'w-6 h-6')}</div><div><b>${t(s.ar,s.en)}</b><div class="text-xs text-slate-500">${t(s.d[0],s.d[1])}</div></div></button>`).join('');
+ if(S.step===2)body=`<div class="card p-4 space-y-3"><label class="block text-sm">${t('التاريخ','Date')}<input type="date" value="${f.date}" onchange="S.f.date=this.value"></label>
+ <label class="block text-sm">${t('الوقت','Time')}<input type="time" value="${f.time}" onchange="S.f.time=this.value"></label>
+ <label class="block text-sm">${t('الموقع (أم البواقي)','Location (Oum El Bouaghi)')}<select onchange="S.f.place=this.value">${PL.map(p=>`<option ${p===f.place?'selected':''}>${p}</option>`).join('')}</select></label>
+ <div class="text-sm">${t('جنس المرافق','Caregiver gender')}<div class="grid grid-cols-3 gap-2 mt-1">${[['any',t('لا فرق','Any')],['f',t('أنثى','Female')],['m',t('ذكر','Male')]].map(g=>`<button onclick="setF('gender','${g[0]}')" class="btn text-sm ${f.gender===g[0]?'pri':'bg-sky-50 text-sky-700'}">${g[1]}</button>`).join('')}</div></div></div>`;
+ if(S.step===3)body=`<div class="card p-3 flex gap-2 bg-sky-50">${[['visit',t('لكل زيارة','Per visit'),'2,000'],['month',t('باقة شهرية','Monthly'),'25,000']].map(p=>`<button onclick="setF('plan','${p[0]}')" class="flex-1 rounded-xl p-3 text-center ${f.plan===p[0]?'bg-white shadow ring-2 ring-emerald-400':''}"><div class="text-xs text-slate-500">${p[1]}</div><b class="text-lg text-sky-700">${p[2]}</b><div class="text-[11px]">DZD</div></button>`).join('')}</div>
+ <div class="card p-4 text-sm space-y-1 mt-3"><div class="flex justify-between"><span>${t('الخدمة','Service')}</span><b>${sv(f.svc)}</b></div><div class="flex justify-between"><span>${t('الموعد','When')}</span><b>${f.date} ${f.time}</b></div><div class="flex justify-between"><span>${t('الموقع','Place')}</span><b>${f.place}</b></div><div class="flex justify-between border-t pt-2 mt-2 text-base"><span>${t('الإجمالي','Total')}</span><b class="text-emerald-600">${fmt(price(f.plan))}</b></div></div>
+ ${f.plan==='month'?`<p class="text-xs text-emerald-700 mt-2">${t('الباقة الشهرية توفر حتى 12 زيارة.','Monthly package saves you up to 12 visits’ worth.')}</p>`:''}`;
+ return `<div class="p-4 space-y-4 fade"><div class="flex items-center gap-2">${steps.map((s,i)=>`<div class="flex-1"><div class="h-1.5 rounded-full ${S.step>i?'bg-sky-500':'bg-sky-100'}"></div><div class="text-[11px] mt-1 ${S.step===i+1?'text-sky-700 font-bold':'text-slate-400'}">${s}</div></div>`).join('')}</div>${body}
+ <div class="flex gap-2">${S.step>1?`<button onclick="nxt(-1)" class="btn bg-white border border-sky-200 text-sky-700">${t('رجوع','Back')}</button>`:''}${S.step<3?`<button onclick="nxt(1)" class="btn pri flex-1">${t('التالي','Next')}</button>`:`<button onclick="confirmBook()" class="btn grn flex-1">${t('تأكيد الحجز','Confirm booking')}</button>`}</div></div>`}
+function confirmBook(){if(S.f.plan==='month'){const m=F[0];m.sub=1;m.since=m.since||'2026-12-04'}B.push({id:B.length+10,mine:1,client:'Samir B.',svc:S.f.svc,date:S.f.date,time:S.f.time,place:S.f.place,gender:S.f.gender,plan:S.f.plan,st:'pending',cg:null});toast(t('تم إرسال الطلب ✓','Request sent ✓'));go('client','home')}
+
+function reports(){
+ return `<div class="p-4 space-y-3 fade"><h1 class="text-xl font-bold">${t('تقارير الزيارات','Visit reports')}</h1>${R.length?R.slice().reverse().map(r=>`<div class="card p-4 space-y-3"><div class="flex justify-between"><b>${sv(r.svc)}</b><span class="text-xs text-slate-500">${r.date}</span></div>
+ <div class="grid grid-cols-2 gap-2 text-sm"><div class="bg-emerald-50 rounded-lg p-2">${ic('activity','w-4 h-4 inline')} ${t('الحالة: ','Condition: ')}<b>${t(...COND[r.cond])}</b></div><div class="bg-sky-50 rounded-lg p-2">${ic('pill','w-4 h-4 inline')} ${r.meds?t('تناول الدواء ✓','Meds taken ✓'):t('لم يتناول الدواء','Meds missed')}</div></div>
+ <div class="text-sm"><div class="text-xs text-slate-500 mb-1">${t('ملاحظات الطبيب','Doctor’s instructions')}</div>${r.notes}</div>
+ <div class="text-xs text-slate-500">${t('المرافق: ','Caregiver: ')}${r.cg}</div>
+ <a href="https://wa.me/213555000000" target="_blank" class="btn grn flex items-center justify-center gap-2">${ic('message-circle')}${t('تواصل عبر واتساب','Contact via WhatsApp')}</a></div>`).join(''):`<p class="text-slate-500">${t('لا توجد تقارير بعد','No reports yet')}</p>`}</div>`}
+
+function tasks(){
+ const my=B.filter(b=>b.cg===S.cg&&b.st!=='done');
+ return `<div class="p-4 space-y-3 fade"><div><h1 class="text-xl font-bold">${t('مهام اليوم','Today’s tasks')}</h1><select class="mt-2" onchange="S.cg=+this.value;render()">${CG.map(c=>`<option value="${c.id}" ${c.id===S.cg?'selected':''}>${c.n}</option>`).join('')}</select><p class="text-sm text-slate-500 mt-1">${my.length} ${t('زيارات موكلة إليك','visits assigned to you')}</p></div>
+ ${my.map(b=>bcard(b,b.st==='assigned'?`<button onclick="start(${b.id})" class="btn pri w-full mt-3 flex items-center justify-center gap-2">${ic('play')}${t('بدء الزيارة','Start Visit')}</button>`:`<div class="mt-3 space-y-3 border-t pt-3"><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="m${b.id}" class="!w-5 !h-5">${t('تناول الدواء','Medication taken')}</label>
+ <textarea id="n${b.id}" rows="2" placeholder="${t('ملخص ملاحظات الطبيب','Doctor notes summary')}"></textarea>
+ <select id="c${b.id}">${COND.map((c,i)=>`<option value="${i}">${t(...c)}</option>`).join('')}</select>
+ <button onclick="finish(${b.id})" class="btn grn w-full flex items-center justify-center gap-2">${ic('check-circle-2')}${t('إنهاء الزيارة','Complete Visit')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('party-popper','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('أحسنت! لا مهام متبقية','All done for today!')}</div>`}</div>`}
+function start(id){B.find(b=>b.id===id).st='active';toast(t('تم إشعار العائلة 🔔','Family notified 🔔'));render()}
+function finish(id){const b=B.find(x=>x.id===id);b.st='done';R.push({id,svc:b.svc,date:b.date,cg:CG.find(c=>c.id===S.cg).n,cond:+document.getElementById('c'+id).value,meds:document.getElementById('m'+id).checked,notes:document.getElementById('n'+id).value||'—'});toast(t('تم إرسال التقرير ✓','Report sent ✓'));render()}
+
+function overview(){
+ const subs=F.filter(f=>f.sub).length, rev=312000+B.filter(b=>b.st==='done').length*2000+B.filter(b=>b.plan==='month').length*25000;
+ const k=[['inbox',t('إجمالي الطلبات','Total requests'),B.length+46,'sky'],['repeat',t('اشتراكات نشطة','Active subscriptions'),subs,'emerald'],['wallet',t('الإيرادات','Revenue'),fmt(rev),'sky'],['clock',t('بانتظار التعيين','Pending'),B.filter(b=>b.st==='pending').length,'amber']];
+ const m=[38,52,61,74,92,Math.round(rev/4000)],ml=['Jul','Aug','Sep','Oct','Nov','Dec'];
+ return `<div class="p-4 space-y-4 fade"><h1 class="text-xl font-bold">${t('لوحة المؤسس','Founder dashboard')}</h1><div class="grid grid-cols-2 gap-3">${k.map(x=>`<div class="card p-4"><div class="w-9 h-9 rounded-lg bg-${x[3]}-100 text-${x[3]}-600 grid place-items-center mb-2">${ic(x[0])}</div><div class="text-xs text-slate-500">${x[1]}</div><b class="text-lg">${x[2]}</b></div>`).join('')}</div>
+ <div class="card p-4"><b class="text-sm">${t('الإيرادات الشهرية (آلاف DZD)','Monthly revenue (k DZD)')}</b><div class="flex items-end gap-2 h-36 mt-3">${m.map((v,i)=>`<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[10px] text-slate-500">${v*4}</span><div class="w-full rounded-t-lg bg-gradient-to-t from-sky-500 to-emerald-400" style="height:${Math.min(v,100)}%"></div><span class="text-[10px] mt-1">${ml[i]}</span></div>`).join('')}</div></div></div>`}
+
+function assign(){
+ const p=B.filter(b=>b.st==='pending');
+ return `<div class="p-4 space-y-3 fade"><h1 class="text-xl font-bold">${t('تعيين المرافقين','Assign caregivers')}</h1>
+ ${p.map(b=>bcard(b,`<div class="text-xs text-slate-500 mt-2">${(F.find(f=>f.n===b.client)||{}).sub?'⭐ '+t('مشترك','Subscriber')+' · ':''}${b.client} · ${t('الجنس المفضل: ','Pref: ')}${b.gender==='any'?t('أي','Any'):b.gender==='f'?t('أنثى','Female'):t('ذكر','Male')}</div><div class="flex gap-2 mt-3"><select id="s${b.id}">${CG.filter(c=>b.gender==='any'||c.g===b.gender).map(c=>`<option value="${c.id}">${c.n} (${B.filter(x=>x.cg===c.id&&x.st!=='done').length})</option>`).join('')}</select><button onclick="doAssign(${b.id})" class="btn grn shrink-0">${t('تعيين','Assign')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('check-check','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('لا طلبات معلقة','No pending requests')}</div>`}</div>`}
+function doAssign(id){const b=B.find(x=>x.id===id);b.cg=+document.getElementById('s'+id).value;b.st='assigned';toast(t('تم التعيين ✓','Assigned ✓'));render()}
+
+function subs(){
+ const n=F.filter(f=>f.sub).length;
+ return `<div class="p-4 space-y-3 fade"><h1 class="text-xl font-bold">${t('المشتركون','Subscribers')}</h1>
+ <div class="grid grid-cols-2 gap-3"><div class="card p-3 text-center"><b class="text-2xl text-emerald-600">${n}</b><div class="text-xs">${t('مشترك','Subscribed')}</div></div><div class="card p-3 text-center"><b class="text-2xl text-amber-600">${F.length-n}</b><div class="text-xs">${t('غير مشترك','Not subscribed')}</div></div></div>
+ ${F.map(f=>`<div class="card p-4 flex items-center justify-between gap-2"><div><b>${f.n}</b><div class="text-xs text-slate-500">${f.ph}${f.sub?' · '+t('منذ ','since ')+f.since:''}</div></div><div class="flex items-center gap-2"><span class="text-xs px-2 py-1 rounded-full font-semibold ${f.sub?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700'}">${f.sub?t('مشترك','Subscribed'):t('غير مشترك','Not subscribed')}</span><a href="https://wa.me/213${f.ph.slice(1)}" target="_blank" class="text-emerald-600">${ic('message-circle')}</a></div></div>`).join('')}
+ <button onclick="resetDemo()" class="text-xs text-slate-400 underline">${t('إعادة ضبط البيانات التجريبية','Reset demo data')}</button></div>`}
+function render(){save();
+ document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+ const v={client:{home:clientHome,book,reports},caregiver:{tasks},admin:{overview,assign,subs}}[S.role][S.tab];
+ document.getElementById('app').innerHTML=header()+v()+nav();lucide.createIcons();
+}
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
