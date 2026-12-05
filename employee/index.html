@@ -33,7 +33,7 @@ const S={lang:'ar',role:LOCK,tab:{client:'home',caregiver:'tasks',admin:'overvie
 const SV=[{ar:'مرافقة طبية',en:'Medical Appointment Escort',i:'stethoscope',d:['مرافقة إلى الطبيب والعودة','Escort to the doctor and back']},
 {ar:'قضاء الاحتياجات اليومية',en:'Daily Errands & Shopping',i:'shopping-basket',d:['تسوق، صيدلية، إدارة','Shopping, pharmacy, admin']},
 {ar:'رفقة ومراقبة صحية',en:'Companionship & Medication Reminder',i:'heart-pulse',d:['رفقة وتذكير بالأدوية','Company and medication reminders']}];
-const CG=[{id:1,n:'Amina K.',g:'f'},{id:2,n:'Yacine M.',g:'m'},{id:3,n:'Nadia R.',g:'f'}];
+const CG=[{id:1,n:'Amina K.',g:'f',r:4.9,y:6,v:214,p:'0555111111'},{id:2,n:'Yacine M.',g:'m',r:4.7,y:4,v:131,p:'0661222222'},{id:3,n:'Nadia R.',g:'f',r:4.8,y:5,v:176,p:'0770333333'}];
 const PL=['Centre-ville','Cité 1er Novembre','Aïn Beïda','Aïn M’lila','Aïn Fakroun','Sigus'];
 let B=[{id:1,mine:1,client:'Samir B.',svc:0,date:'2026-12-05',time:'10:00',place:'Centre-ville',gender:'f',plan:'visit',st:'assigned',cg:1},
 {id:2,mine:0,client:'Lamia T.',svc:2,date:'2026-12-05',time:'14:00',place:'Aïn Beïda',gender:'any',plan:'month',st:'assigned',cg:1},
@@ -57,6 +57,10 @@ function inst(){DP.prompt();DP.userChoice.then(()=>{DP=null;render()})}
 const save=()=>{try{const j=JSON.stringify({B,R,F});localStorage.setItem('riaya',j);SNAP=j;if(SRV)fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:j}).catch(()=>{})}catch(e){}};
 function resetDemo(){try{localStorage.removeItem('riaya')}catch(e){}location.reload()}
 S.cg=1;
+const hm=()=>new Date().toTimeString().slice(0,5);
+const addD=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const cgRate=c=>{const a=R.filter(r=>r.cg===c.n&&r.rate);return ((c.r*10+a.reduce((s,r)=>s+r.rate,0))/(10+a.length)).toFixed(1)};
+const cgLoad=c=>B.filter(x=>x.cg===c.id&&x.st!=='done').length;
 const t=(a,e)=>S.lang==='ar'?a:e, sv=i=>t(SV[i].ar,SV[i].en);
 const COND=[['جيدة','Good'],['مستقرة','Stable'],['تحتاج متابعة','Needs follow-up']];
 const ST={pending:['قيد الانتظار','Pending','bg-amber-100 text-amber-700'],assigned:['مؤكد','Confirmed','bg-sky-100 text-sky-700'],active:['جارية','In progress','bg-emerald-100 text-emerald-700'],done:['مكتملة','Completed','bg-slate-100 text-slate-600']};
@@ -117,15 +121,23 @@ function reports(){
  <div class="text-xs text-slate-500">${t('المرافق: ','Caregiver: ')}${r.cg}</div>
  <a href="https://wa.me/213555000000" target="_blank" class="btn grn flex items-center justify-center gap-2">${ic('message-circle')}${t('تواصل عبر واتساب','Contact via WhatsApp')}</a></div>`).join(''):`<p class="text-slate-500">${t('لا توجد تقارير بعد','No reports yet')}</p>`}</div>`}
 
+function el(){const f=F[0];if(!f.elder)f.elder={n:'الحاج محمد',age:74,cond:'سكري وضغط الدم',al:'البنسلين',doc:'د. بن علي',em:'0555123456',meds:[{n:'ميتفورمين 850',tm:'08:00'},{n:'أملوديبين 5',tm:'20:00'}]};return f.elder}
+function elderOf(b){const f=F.find(x=>x.n===b.client);return f?(f.elder||(f===F[0]?el():null)):null}
+function elderBox(b){const e=elderOf(b);if(!e)return `<div class="mt-3 text-xs text-slate-500">${t('لا يوجد ملف صحي لهذا المسن بعد','No health profile yet')}</div>`;
+ return `<details class="mt-3 bg-sky-50 rounded-xl p-3 text-sm"><summary class="font-semibold cursor-pointer">${ic('clipboard-list','w-4 h-4 inline')} ${t('ملف المسن','Elder profile')}: ${e.n} (${e.age})</summary><div class="mt-2 space-y-1">
+ <div>${ic('heart-pulse','w-4 h-4 inline text-emerald-600')} ${e.cond}</div><div class="text-red-600">${ic('shield-alert','w-4 h-4 inline')} ${t('حساسية: ','Allergy: ')}${e.al}</div><div>${ic('stethoscope','w-4 h-4 inline')} ${e.doc}</div>
+ ${e.meds.map(m=>`<div class="flex justify-between"><span>💊 ${m.n}</span><b>${m.tm}</b></div>`).join('')}
+ <div class="flex gap-2 pt-2"><a href="tel:${e.em}" class="btn grn !py-1 text-center flex-1">${ic('phone','w-4 h-4 inline')} ${t('اتصل بالعائلة','Call family')}</a><a href="tel:14" class="btn bg-red-100 text-red-600 !py-1 flex-1 text-center">${ic('siren','w-4 h-4 inline')} 14</a></div></div></details>`}
 function tasks(){
  const my=B.filter(b=>b.cg===S.cg&&b.st!=='done');
  return `<div class="p-4 space-y-3 fade"><div><h1 class="text-xl font-bold">${t('مهام اليوم','Today’s tasks')}</h1><select class="mt-2" onchange="S.cg=+this.value;render()">${CG.map(c=>`<option value="${c.id}" ${c.id===S.cg?'selected':''}>${c.n}</option>`).join('')}</select><p class="text-sm text-slate-500 mt-1">${my.length} ${t('زيارات موكلة إليك','visits assigned to you')}</p></div>
- ${my.map(b=>bcard(b,b.st==='assigned'?`<button onclick="start(${b.id})" class="btn pri w-full mt-3 flex items-center justify-center gap-2">${ic('play')}${t('بدء الزيارة','Start Visit')}</button>`:`<div class="mt-3 space-y-3 border-t pt-3"><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="m${b.id}" class="!w-5 !h-5">${t('تناول الدواء','Medication taken')}</label>
+ <div class="grid grid-cols-3 gap-2">${[['star',cgRate(CG.find(c=>c.id===S.cg)),t('تقييمي','Rating')],['check-circle-2',B.filter(x=>x.cg===S.cg&&x.st==='done').length,t('منجزة','Done')],['list-todo',my.length,t('متبقية','Open')]].map(x=>`<div class="card p-3 text-center">${ic(x[0],'w-5 h-5 mx-auto text-sky-500')}<b class="block">${x[1]}</b><span class="text-[11px] text-slate-500">${x[2]}</span></div>`).join('')}</div>
+ ${my.map(b=>bcard(b,elderBox(b)+(b.st==='assigned'?`<button onclick="start(${b.id})" class="btn pri w-full mt-3 flex items-center justify-center gap-2">${ic('play')}${t('بدء الزيارة','Start Visit')}</button>`:`<div class="mt-3 space-y-3 border-t pt-3"><div class="text-xs text-emerald-600">${ic('timer','w-4 h-4 inline')} ${t('بدأت الزيارة ','Started ')}${b.ts||''}</div><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="m${b.id}" class="!w-5 !h-5">${t('تناول الدواء','Medication taken')}</label>
  <textarea id="n${b.id}" rows="2" placeholder="${t('ملخص ملاحظات الطبيب','Doctor notes summary')}"></textarea>
  <select id="c${b.id}">${COND.map((c,i)=>`<option value="${i}">${t(...c)}</option>`).join('')}</select>
- <button onclick="finish(${b.id})" class="btn grn w-full flex items-center justify-center gap-2">${ic('check-circle-2')}${t('إنهاء الزيارة','Complete Visit')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('party-popper','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('أحسنت! لا مهام متبقية','All done for today!')}</div>`}</div>`}
-function start(id){mut();B.find(b=>b.id===id).st='active';toast(t('تم إشعار العائلة 🔔','Family notified 🔔'));render()}
-function finish(id){mut();const b=B.find(x=>x.id===id);b.st='done';R.push({id,svc:b.svc,date:b.date,cg:CG.find(c=>c.id===S.cg).n,cond:+document.getElementById('c'+id).value,meds:document.getElementById('m'+id).checked,notes:document.getElementById('n'+id).value||'—'});toast(t('تم إرسال التقرير ✓','Report sent ✓'));render()}
+ <button onclick="finish(${b.id})" class="btn grn w-full flex items-center justify-center gap-2">${ic('check-circle-2')}${t('إنهاء الزيارة','Complete Visit')}</button></div>`))).join('')||`<div class="card p-6 text-center text-slate-500">${ic('party-popper','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('أحسنت! لا مهام متبقية','All done for today!')}</div>`}</div>`}
+function start(id){mut();{const b=B.find(b=>b.id===id);b.st='active';b.ts=hm()}toast(t('تم إشعار العائلة 🔔','Family notified 🔔'));render()}
+function finish(id){mut();const b=B.find(x=>x.id===id);b.st='done';b.te=hm();R.push({id,svc:b.svc,date:b.date,cg:CG.find(c=>c.id===S.cg).n,cond:+document.getElementById('c'+id).value,meds:document.getElementById('m'+id).checked,notes:document.getElementById('n'+id).value||'—'});toast(t('تم إرسال التقرير ✓','Report sent ✓'));render()}
 
 function overview(){
  const subs=F.filter(f=>f.sub).length, rev=312000+B.filter(b=>b.st==='done').length*2000+B.filter(b=>b.plan==='month').length*25000;
@@ -138,7 +150,7 @@ function assign(){
  const p=B.filter(b=>b.st==='pending');
  return `<div class="p-4 space-y-3 fade"><h1 class="text-xl font-bold">${t('تعيين المرافقين','Assign caregivers')}</h1>
  ${p.map(b=>bcard(b,`<div class="text-xs text-slate-500 mt-2">${(F.find(f=>f.n===b.client)||{}).sub?'⭐ '+t('مشترك','Subscriber')+' · ':''}${b.client} · ${t('الجنس المفضل: ','Pref: ')}${b.gender==='any'?t('أي','Any'):b.gender==='f'?t('أنثى','Female'):t('ذكر','Male')}</div><div class="flex gap-2 mt-3"><select id="s${b.id}">${CG.filter(c=>b.gender==='any'||c.g===b.gender).map(c=>`<option value="${c.id}">${c.n} (${B.filter(x=>x.cg===c.id&&x.st!=='done').length})</option>`).join('')}</select><button onclick="doAssign(${b.id})" class="btn grn shrink-0">${t('تعيين','Assign')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('check-check','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('لا طلبات معلقة','No pending requests')}</div>`}</div>`}
-function doAssign(id){mut();const b=B.find(x=>x.id===id);b.cg=+document.getElementById('s'+id).value;b.st='assigned';toast(t('تم التعيين ✓','Assigned ✓'));render()}
+function doAssign(id){mut();const b=B.find(x=>x.id===id);b.cg=+document.getElementById('s'+id).value;b.st='assigned';b.ta=hm();toast(t('تم التعيين ✓','Assigned ✓'));render()}
 
 function subs(){
  const n=F.filter(f=>f.sub).length;

@@ -33,7 +33,7 @@ const S={lang:'ar',role:LOCK,tab:{client:'home',caregiver:'tasks',admin:'overvie
 const SV=[{ar:'مرافقة طبية',en:'Medical Appointment Escort',i:'stethoscope',d:['مرافقة إلى الطبيب والعودة','Escort to the doctor and back']},
 {ar:'قضاء الاحتياجات اليومية',en:'Daily Errands & Shopping',i:'shopping-basket',d:['تسوق، صيدلية، إدارة','Shopping, pharmacy, admin']},
 {ar:'رفقة ومراقبة صحية',en:'Companionship & Medication Reminder',i:'heart-pulse',d:['رفقة وتذكير بالأدوية','Company and medication reminders']}];
-const CG=[{id:1,n:'Amina K.',g:'f'},{id:2,n:'Yacine M.',g:'m'},{id:3,n:'Nadia R.',g:'f'}];
+const CG=[{id:1,n:'Amina K.',g:'f',r:4.9,y:6,v:214,p:'0555111111'},{id:2,n:'Yacine M.',g:'m',r:4.7,y:4,v:131,p:'0661222222'},{id:3,n:'Nadia R.',g:'f',r:4.8,y:5,v:176,p:'0770333333'}];
 const PL=['Centre-ville','Cité 1er Novembre','Aïn Beïda','Aïn M’lila','Aïn Fakroun','Sigus'];
 let B=[{id:1,mine:1,client:'Samir B.',svc:0,date:'2026-12-05',time:'10:00',place:'Centre-ville',gender:'f',plan:'visit',st:'assigned',cg:1},
 {id:2,mine:0,client:'Lamia T.',svc:2,date:'2026-12-05',time:'14:00',place:'Aïn Beïda',gender:'any',plan:'month',st:'assigned',cg:1},
@@ -57,6 +57,10 @@ function inst(){DP.prompt();DP.userChoice.then(()=>{DP=null;render()})}
 const save=()=>{try{const j=JSON.stringify({B,R,F});localStorage.setItem('riaya',j);SNAP=j;if(SRV)fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:j}).catch(()=>{})}catch(e){}};
 function resetDemo(){try{localStorage.removeItem('riaya')}catch(e){}location.reload()}
 S.cg=1;
+const hm=()=>new Date().toTimeString().slice(0,5);
+const addD=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const cgRate=c=>{const a=R.filter(r=>r.cg===c.n&&r.rate);return ((c.r*10+a.reduce((s,r)=>s+r.rate,0))/(10+a.length)).toFixed(1)};
+const cgLoad=c=>B.filter(x=>x.cg===c.id&&x.st!=='done').length;
 const t=(a,e)=>S.lang==='ar'?a:e, sv=i=>t(SV[i].ar,SV[i].en);
 const COND=[['جيدة','Good'],['مستقرة','Stable'],['تحتاج متابعة','Needs follow-up']];
 const ST={pending:['قيد الانتظار','Pending','bg-amber-100 text-amber-700'],assigned:['مؤكد','Confirmed','bg-sky-100 text-sky-700'],active:['جارية','In progress','bg-emerald-100 text-emerald-700'],done:['مكتملة','Completed','bg-slate-100 text-slate-600']};
@@ -124,21 +128,33 @@ function tasks(){
  <textarea id="n${b.id}" rows="2" placeholder="${t('ملخص ملاحظات الطبيب','Doctor notes summary')}"></textarea>
  <select id="c${b.id}">${COND.map((c,i)=>`<option value="${i}">${t(...c)}</option>`).join('')}</select>
  <button onclick="finish(${b.id})" class="btn grn w-full flex items-center justify-center gap-2">${ic('check-circle-2')}${t('إنهاء الزيارة','Complete Visit')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('party-popper','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('أحسنت! لا مهام متبقية','All done for today!')}</div>`}</div>`}
-function start(id){mut();B.find(b=>b.id===id).st='active';toast(t('تم إشعار العائلة 🔔','Family notified 🔔'));render()}
-function finish(id){mut();const b=B.find(x=>x.id===id);b.st='done';R.push({id,svc:b.svc,date:b.date,cg:CG.find(c=>c.id===S.cg).n,cond:+document.getElementById('c'+id).value,meds:document.getElementById('m'+id).checked,notes:document.getElementById('n'+id).value||'—'});toast(t('تم إرسال التقرير ✓','Report sent ✓'));render()}
+function start(id){mut();{const b=B.find(b=>b.id===id);b.st='active';b.ts=hm()}toast(t('تم إشعار العائلة 🔔','Family notified 🔔'));render()}
+function finish(id){mut();const b=B.find(x=>x.id===id);b.st='done';b.te=hm();R.push({id,svc:b.svc,date:b.date,cg:CG.find(c=>c.id===S.cg).n,cond:+document.getElementById('c'+id).value,meds:document.getElementById('m'+id).checked,notes:document.getElementById('n'+id).value||'—'});toast(t('تم إرسال التقرير ✓','Report sent ✓'));render()}
 
-function overview(){
+function overview0(){
  const subs=F.filter(f=>f.sub).length, rev=312000+B.filter(b=>b.st==='done').length*2000+B.filter(b=>b.plan==='month').length*25000;
  const k=[['inbox',t('إجمالي الطلبات','Total requests'),B.length+46,'sky'],['repeat',t('اشتراكات نشطة','Active subscriptions'),subs,'emerald'],['wallet',t('الإيرادات','Revenue'),fmt(rev),'sky'],['clock',t('بانتظار التعيين','Pending'),B.filter(b=>b.st==='pending').length,'amber']];
  const m=[38,52,61,74,92,Math.round(rev/4000)],ml=['Jul','Aug','Sep','Oct','Nov','Dec'];
  return `<div class="p-4 space-y-4 fade"><h1 class="text-xl font-bold">${t('لوحة المؤسس','Founder dashboard')}</h1><div class="grid grid-cols-2 gap-3">${k.map(x=>`<div class="card p-4"><div class="w-9 h-9 rounded-lg bg-${x[3]}-100 text-${x[3]}-600 grid place-items-center mb-2">${ic(x[0])}</div><div class="text-xs text-slate-500">${x[1]}</div><b class="text-lg">${x[2]}</b></div>`).join('')}</div>
  <div class="card p-4"><b class="text-sm">${t('الإيرادات الشهرية (آلاف DZD)','Monthly revenue (k DZD)')}</b><div class="flex items-end gap-2 h-36 mt-3">${m.map((v,i)=>`<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[10px] text-slate-500">${v*4}</span><div class="w-full rounded-t-lg bg-gradient-to-t from-sky-500 to-emerald-400" style="height:${Math.min(v,100)}%"></div><span class="text-[10px] mt-1">${ml[i]}</span></div>`).join('')}</div></div></div>`}
 
-function assign(){
+function assign0(){
  const p=B.filter(b=>b.st==='pending');
  return `<div class="p-4 space-y-3 fade"><h1 class="text-xl font-bold">${t('تعيين المرافقين','Assign caregivers')}</h1>
- ${p.map(b=>bcard(b,`<div class="text-xs text-slate-500 mt-2">${(F.find(f=>f.n===b.client)||{}).sub?'⭐ '+t('مشترك','Subscriber')+' · ':''}${b.client} · ${t('الجنس المفضل: ','Pref: ')}${b.gender==='any'?t('أي','Any'):b.gender==='f'?t('أنثى','Female'):t('ذكر','Male')}</div><div class="flex gap-2 mt-3"><select id="s${b.id}">${CG.filter(c=>b.gender==='any'||c.g===b.gender).map(c=>`<option value="${c.id}">${c.n} (${B.filter(x=>x.cg===c.id&&x.st!=='done').length})</option>`).join('')}</select><button onclick="doAssign(${b.id})" class="btn grn shrink-0">${t('تعيين','Assign')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('check-check','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('لا طلبات معلقة','No pending requests')}</div>`}</div>`}
-function doAssign(id){mut();const b=B.find(x=>x.id===id);b.cg=+document.getElementById('s'+id).value;b.st='assigned';toast(t('تم التعيين ✓','Assigned ✓'));render()}
+ ${p.map(b=>bcard(b,`<div class="text-xs text-slate-500 mt-2">${(F.find(f=>f.n===b.client)||{}).sub?'⭐ '+t('مشترك','Subscriber')+' · ':''}${b.client} · ${t('الجنس المفضل: ','Pref: ')}${b.gender==='any'?t('أي','Any'):b.gender==='f'?t('أنثى','Female'):t('ذكر','Male')}</div><div class="flex gap-2 mt-3"><select id="s${b.id}">${CG.filter(c=>b.gender==='any'||c.g===b.gender).sort((x,y)=>cgLoad(x)-cgLoad(y)||cgRate(y)-cgRate(x)).map(c=>`<option value="${c.id}">${c.n} ★${cgRate(c)} (${cgLoad(c)})</option>`).join('')}</select><button onclick="doAssign(${b.id})" class="btn grn shrink-0">${t('تعيين','Assign')}</button></div>`)).join('')||`<div class="card p-6 text-center text-slate-500">${ic('check-check','w-8 h-8 mx-auto mb-2 text-emerald-500')}${t('لا طلبات معلقة','No pending requests')}</div>`}</div>`}
+function exportCSV(){const rows=[['ID','Client','Service','Date','Time','Place','Plan','Status','Caregiver','Price DZD']].concat(B.map(b=>{const c=CG.find(x=>x.id===b.cg);return [b.id,b.client,SV[b.svc].en,b.date,b.time,b.place,b.plan,b.st,c?c.n:'',b.plan==='month'?'Package 25000':2000]}));
+ const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='riaya-report.csv';a.click();toast(t('تم تصدير التقرير','Report exported'))}
+function reassign(id){mut();const b=B.find(x=>x.id===id);b.cg=+document.getElementById('r'+id).value;b.ta=hm();toast(t('تمت إعادة التعيين ✓','Reassigned ✓'));render()}
+function overview(){const h=overview0(),i=h.lastIndexOf('</div>'),rt=R.filter(r=>r.rate),avg=rt.length?(rt.reduce((s,r)=>s+r.rate,0)/rt.length).toFixed(1):'—';
+ const x=`<div class="card p-4"><div class="flex justify-between text-sm"><b>${t('رضا العائلات','Family satisfaction')}</b><span>★ ${avg} <span class="text-xs text-slate-500">(${rt.length} ${t('تقييم','ratings')})</span></span></div></div>
+ <div class="card p-4"><b class="text-sm">${t('أداء الموظفين','Staff performance')}</b><div class="mt-2 space-y-2">${CG.map(c=>`<div class="flex items-center justify-between text-sm"><span>${c.n}</span><span class="text-xs text-slate-500">★ ${cgRate(c)} · ${t('منجزة','done')} ${B.filter(b=>b.cg===c.id&&b.st==='done').length} · ${t('حالية','open')} ${cgLoad(c)}</span></div>`).join('')}</div></div>
+ <button onclick="exportCSV()" class="btn pri w-full flex items-center justify-center gap-2">${ic('download')}${t('تصدير التقرير الشهري (CSV)','Export monthly report (CSV)')}</button>`;
+ return h.slice(0,i)+x+h.slice(i)}
+function assign(){const h=assign0(),i=h.lastIndexOf('</div>'),o=B.filter(b=>b.st==='assigned'||b.st==='active');
+ const x=`<h2 class="font-bold pt-2">${t('المهام الجارية والمؤكدة','Confirmed & active tasks')}</h2>${o.map(b=>{const c=CG.find(z=>z.id===b.cg)||{n:'—'};return bcard(b,`<div class="mt-2 text-xs text-slate-500">${b.client} · ${c.n}${b.ta?' · '+t('تعيين ','assigned ')+b.ta:''}${b.ts?' · '+t('بدء ','started ')+b.ts:''}</div>`+(b.st==='assigned'?`<div class="flex gap-2 mt-2"><select id="r${b.id}">${CG.map(z=>`<option value="${z.id}" ${z.id===b.cg?'selected':''}>${z.n}</option>`).join('')}</select><button onclick="reassign(${b.id})" class="btn bg-sky-50 text-sky-700 shrink-0">${t('تغيير','Change')}</button></div>`:''))}).join('')||`<p class="text-sm text-slate-500">${t('لا مهام جارية','No active tasks')}</p>`}`;
+ return h.slice(0,i).replace('</h1>',`</h1><p class="text-xs text-slate-500">${t('★ التقييم · (عدد المهام الحالية) — الأول في القائمة هو الأنسب','★ rating · (open tasks) — the first option is the best match')}</p>`)+x+h.slice(i)}
+function doAssign(id){mut();const b=B.find(x=>x.id===id);b.cg=+document.getElementById('s'+id).value;b.st='assigned';b.ta=hm();toast(t('تم التعيين ✓','Assigned ✓'));render()}
 
 function subs(){
  const n=F.filter(f=>f.sub).length;
